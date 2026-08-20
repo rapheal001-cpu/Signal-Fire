@@ -1,6 +1,7 @@
 from django.contrib.auth import authenticate
 from django.core.mail import send_mail
 from django.utils.translation import gettext_lazy as _
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -176,54 +177,48 @@ class ResendVerificationSerializer(serializers.Serializer):
 
 # ─── 4. Login (Email or Phone + Password) ──────────────────
 class LoginSerializer(serializers.Serializer):
-    email = serializers.EmailField(required=False, allow_blank=True)
-    phone_number = serializers.CharField(required=False, allow_blank=True)
-    password = serializers.CharField(min_length=8)
+    login = serializers.CharField(write_only=True, help_text=_("Email or Phone Number"))
+    password = serializers.CharField(min_length=8, write_only=True, help_text=_("Password"), style={"input_type": "password"})
 
     def validate(self, attrs):
-        email = attrs.get("email", "").lower().strip()
-        phone = attrs.get("phone_number", "").strip()
+        login = attrs.get("login", "").strip()
         password = attrs.get("password")
 
-        if not email and not phone:
+        if not login:
             raise serializers.ValidationError(
                 _("Please provide either an email or phone number.")
             )
 
-        # Find user by email or phone
         user = None
-        if email:
+        
+        if login and "@gmail.com" in login:
             try:
-                user = User.objects.get(email=email)
+                user = User.objects.get(email=login.lower())
             except User.DoesNotExist:
                 raise serializers.ValidationError(
                     {"email": _("No account found with this email.")}
                 )
 
-        if not user and phone:
+        if not user and login and login.isdigit():
             try:
-                user = User.objects.get(phone_number=phone)
+                user = User.objects.get(phone_number=login)
             except User.DoesNotExist:
                 raise serializers.ValidationError(
                     {"phone_number": _("No account found with this phone number.")}
                 )
 
-        # Check password
-        if not user.check_password(password):
-            raise serializers.ValidationError(
-                {"password": _("Incorrect password.")}
-            )
+        if user is None or not user.check_password(password):
+            raise serializers.ValidationError({"password": _("Incorrect password.")})
 
-        # Block login if email not verified
         if not user.is_email_verified:
             raise serializers.ValidationError(
-                _("Your email is not verified. Please verify your email before logging in.")
+                _(
+                    "Your email is not verified. Please verify your email before logging in."
+                )
             )
 
         if not user.is_active:
-            raise serializers.ValidationError(
-                _("This account has been deactivated.")
-            )
+            raise serializers.ValidationError(_("This account has been deactivated."))
 
         attrs["user"] = user
         return attrs
@@ -351,6 +346,7 @@ class UserSerializer(serializers.ModelSerializer):
             "is_email_verified",
         ]
 
+    @extend_schema_field(str)
     def get_display_name(self, obj):
         if obj.first_name or obj.last_name:
             return f"{obj.first_name} {obj.last_name}".strip()

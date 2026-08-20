@@ -1,5 +1,7 @@
-from django.db.models import Q, Max, Count
+from django.db.models import Q
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+
 from accounts.models import User
 from .models import (
     DirectChat,
@@ -12,7 +14,7 @@ from .models import (
 
 # ─── User Mini Serializer ──────────────────────────────────
 class ChatUserSerializer(serializers.ModelSerializer):
-    display_name = serializers.CharField(source="display_name", read_only=True)
+    display_name = serializers.CharField(read_only=True)
 
     class Meta:
         model = User
@@ -38,11 +40,13 @@ class DirectChatListSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
 
+    @extend_schema_field(ChatUserSerializer)
     def get_other_user(self, obj):
         request_user = self.context["request"].user
         other = obj.receiver if request_user == obj.sender else obj.sender
         return ChatUserSerializer(other).data
 
+    @extend_schema_field(dict)
     def get_last_message(self, obj):
         msg = obj.messages.filter(is_deleted=False).order_by("-created_at").first()
         if not msg:
@@ -54,9 +58,9 @@ class DirectChatListSerializer(serializers.ModelSerializer):
             "created_at": msg.created_at,
         }
 
+    @extend_schema_field(int)
     def get_unread_count(self, obj):
         request_user = self.context["request"].user
-        # Messages sent by other user that are after my last read
         last_read = obj.read_statuses.filter(user=request_user).first()
         if last_read and last_read.last_read_message:
             return (
@@ -90,7 +94,6 @@ class DirectChatCreateSerializer(serializers.ModelSerializer):
         if self.receiver == request_user:
             raise serializers.ValidationError("You cannot start a chat with yourself.")
 
-        # Check if chat already exists (save() will normalize ordering)
         existing = DirectChat.objects.filter(
             Q(sender=request_user, receiver=self.receiver)
             | Q(sender=self.receiver, receiver=request_user)
@@ -138,6 +141,7 @@ class DirectMessageSerializer(serializers.ModelSerializer):
             "created_at",
         ]
 
+    @extend_schema_field(dict)
     def get_reply_to(self, obj):
         if obj.reply_to:
             return {
@@ -194,7 +198,6 @@ class DirectMessageCreateSerializer(serializers.ModelSerializer):
 #  GROUP CHAT
 # ════════════════════════════════════════════════════════════
 
-
 class GroupMemberSerializer(serializers.ModelSerializer):
     user = ChatUserSerializer(read_only=True)
 
@@ -220,6 +223,7 @@ class GroupChatListSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
 
+    @extend_schema_field(dict)
     def get_last_message(self, obj):
         msg = obj.messages.filter(is_deleted=False).order_by("-created_at").first()
         if not msg:
@@ -230,6 +234,7 @@ class GroupChatListSerializer(serializers.ModelSerializer):
             "created_at": msg.created_at,
         }
 
+    @extend_schema_field(int)
     def get_unread_count(self, obj):
         request_user = self.context["request"].user
         membership = obj.members.filter(user=request_user, is_active=True).first()
@@ -242,9 +247,7 @@ class GroupChatListSerializer(serializers.ModelSerializer):
 
 class GroupChatDetailSerializer(serializers.ModelSerializer):
     creator = ChatUserSerializer(read_only=True)
-    members = GroupMemberSerializer(
-        source="members.filter.is_active", many=True, read_only=True
-    )
+    members = serializers.SerializerMethodField()
     is_admin = serializers.SerializerMethodField()
 
     class Meta:
@@ -261,6 +264,12 @@ class GroupChatDetailSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
 
+    @extend_schema_field(GroupMemberSerializer(many=True))
+    def get_members(self, obj):
+        members = obj.members.filter(is_active=True)
+        return GroupMemberSerializer(members, many=True).data
+
+    @extend_schema_field(bool)
     def get_is_admin(self, obj):
         request_user = self.context["request"].user
         return obj.members.filter(
@@ -293,12 +302,10 @@ class GroupChatCreateSerializer(serializers.ModelSerializer):
 
         group = GroupChat.objects.create(creator=request_user, **validated_data)
 
-        # Creator is auto-admin
         GroupMember.objects.create(
             group=group, user=request_user, role=GroupMember.Role.ADMIN
         )
 
-        # Add other members
         for email in set(member_emails):
             email = email.lower().strip()
             if email == request_user.email:
@@ -337,6 +344,7 @@ class GroupMessageSerializer(serializers.ModelSerializer):
             "created_at",
         ]
 
+    @extend_schema_field(dict)
     def get_reply_to(self, obj):
         if obj.reply_to:
             return {
