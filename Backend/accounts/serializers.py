@@ -5,30 +5,27 @@ from rest_framework import serializers
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from .models import User, VerificationCode, Notification
-from signal_fire.utils import NOT_ALLOWED_EMAIL_DOMAINS, NOT_ALLOWED_USERNAMES, generate_code, _generate_expiry
+from signal_fire.utils import (
+    NOT_ALLOWED_EMAIL_DOMAINS,
+    NOT_ALLOWED_USERNAMES,
+    generate_code,
+    _generate_expiry,
+)
 
 
 # ─── 1. Signup ─────────────────────────────────────────────
 class SignupSerializer(serializers.ModelSerializer):
-    email = serializers.EmailField(write_only=True, max_length=254, style={'input_type': 'email'})
+    email = serializers.EmailField(write_only=True)
     username = serializers.CharField(write_only=True, max_length=15)
-    password1 = serializers.CharField(write_only=True, min_length=8, style={'input_type': 'password'})
-    password2 = serializers.CharField(write_only=True, min_length=8, style={'input_type': 'password'})
+    password1 = serializers.CharField(write_only=True, min_length=8)
+    password2 = serializers.CharField(write_only=True, min_length=8)
 
     class Meta:
         model = User
-        fields = [
-            "email",
-            "username",
-            "password1",
-            "password2",
-        ]
+        fields = ["email", "username", "password1", "password2"]
 
     def validate(self, attrs):
-        password1 = attrs.get("password1")
-        password2 = attrs.get("password2")
-        
-        if password1 != password2:
+        if attrs.get("password1") != attrs.get("password2"):
             raise serializers.ValidationError(
                 {"password2": _("Passwords do not match.")}
             )
@@ -36,47 +33,31 @@ class SignupSerializer(serializers.ModelSerializer):
 
     def validate_email(self, value):
         email = value.lower().strip()
-        
         if email.endswith(tuple(NOT_ALLOWED_EMAIL_DOMAINS)):
-            raise serializers.ValidationError(
-                _("Email domain is not allowed.")
-            )
-
+            raise serializers.ValidationError(_("Email domain is not allowed."))
         if User.objects.filter(email=email).exists():
             raise serializers.ValidationError(
                 _("An account with this email already exists.")
             )
         return email
-    
+
     def validate_username(self, value):
         username = value.strip().lower()
-        
         if username in NOT_ALLOWED_USERNAMES:
-            raise serializers.ValidationError(
-                _("This username is not allowed.")
-            )
-        
+            raise serializers.ValidationError(_("This username is not allowed."))
         if User.objects.filter(username=username).exists():
-            raise serializers.ValidationError(
-                _("This username is already taken.")
-            )
+            raise serializers.ValidationError(_("This username is already taken."))
         return username
 
     def create(self, validated_data):
         validated_data.pop("password2")
         password = validated_data.pop("password1")
-
         user = User.objects.create_user(**validated_data, password=password)
-
-        # Auto-generate verification code & send email
         self._send_verification_email(user)
-
         return user
 
     def _send_verification_email(self, user):
-        
         VerificationCode.objects.filter(user=user).delete()
-
         code = generate_code()
         expires_at = _generate_expiry()
 
@@ -85,8 +66,7 @@ class SignupSerializer(serializers.ModelSerializer):
         send_mail(
             subject=_("Verify your SignalFire account"),
             message=_(
-                f"Your SignalFire verification code is: {code}\n"
-                f"Valid for 5 minutes."
+                f"Your SignalFire verification code is: {code}\nValid for 5 minutes."
             ),
             from_email="noreply@signalfire.com",
             recipient_list=[user.email],
@@ -96,8 +76,8 @@ class SignupSerializer(serializers.ModelSerializer):
 
 # ─── 2. Verify Email (OTP) ─────────────────────────────────
 class VerifyEmailSerializer(serializers.Serializer):
-    email = serializers.EmailField(write_only=True, max_length=254, style={'input_type': 'email'})
-    code = serializers.CharField(max_length=6, min_length=6, style={'input_type': 'text'})
+    email = serializers.EmailField()
+    code = serializers.CharField(max_length=6, min_length=6)
 
     def validate(self, attrs):
         email = attrs.get("email", "").lower().strip()
@@ -146,9 +126,7 @@ class VerifyEmailSerializer(serializers.Serializer):
         verification.mark_used()
         user.verify_email()
 
-        # verification so user is instantly logged in
         refresh = RefreshToken.for_user(user)
-
         return {
             "refresh": str(refresh),
             "access": str(refresh.access_token),
@@ -158,7 +136,7 @@ class VerifyEmailSerializer(serializers.Serializer):
 
 # ─── 3. Resend Verification OTP ────────────────────────────
 class ResendVerificationSerializer(serializers.Serializer):
-    email = serializers.EmailField(write_only=True, max_length=254, style={'input_type': 'email'})
+    email = serializers.EmailField()
 
     def validate_email(self, value):
         email = value.lower().strip()
@@ -176,7 +154,6 @@ class ResendVerificationSerializer(serializers.Serializer):
                 {"email": _("This email is already verified.")}
             )
 
-        # Burn old code
         VerificationCode.objects.filter(user=user).delete()
 
         code = generate_code()
@@ -187,8 +164,7 @@ class ResendVerificationSerializer(serializers.Serializer):
         send_mail(
             subject=_("Verify your SignalFire account"),
             message=_(
-                f"Your SignalFire verification code is: {code}\n"
-                f"Valid for 5 minutes."
+                f"Your SignalFire verification code is: {code}\nValid for 5 minutes."
             ),
             from_email="noreply@signalfire.com",
             recipient_list=[user.email],
@@ -198,23 +174,23 @@ class ResendVerificationSerializer(serializers.Serializer):
         return {"detail": _("Verification code resent successfully.")}
 
 
-# ─── 4. Login (Email or Phone + Password) ────────────────
+# ─── 4. Login (Email or Phone + Password) ──────────────────
 class LoginSerializer(serializers.Serializer):
-    email = serializers.EmailField(required=False, allow_blank=True, write_only=True, style={'input_type': 'email'})
-    phone_number = serializers.CharField(required=False, allow_blank=True, write_only=True, style={'input_type': 'text'})
-    password = serializers.CharField(write_only=True, max_length=8, style={'input_type': 'password'})
+    email = serializers.EmailField(required=False, allow_blank=True)
+    phone_number = serializers.CharField(required=False, allow_blank=True)
+    password = serializers.CharField(min_length=8)
 
     def validate(self, attrs):
         email = attrs.get("email", "").lower().strip()
-        phone_number = attrs.get("phone_number", "").strip()
+        phone = attrs.get("phone_number", "").strip()
         password = attrs.get("password")
 
-        if not email and not phone_number:
+        if not email and not phone:
             raise serializers.ValidationError(
                 _("Please provide either an email or phone number.")
             )
 
-        # Find user
+        # Find user by email or phone
         user = None
         if email:
             try:
@@ -224,9 +200,9 @@ class LoginSerializer(serializers.Serializer):
                     {"email": _("No account found with this email.")}
                 )
 
-        if not user and phone_number:
+        if not user and phone:
             try:
-                user = User.objects.get(phone_number=phone_number)
+                user = User.objects.get(phone_number=phone)
             except User.DoesNotExist:
                 raise serializers.ValidationError(
                     {"phone_number": _("No account found with this phone number.")}
@@ -234,18 +210,20 @@ class LoginSerializer(serializers.Serializer):
 
         # Check password
         if not user.check_password(password):
-            raise serializers.ValidationError({"password": _("Incorrect password.")})
+            raise serializers.ValidationError(
+                {"password": _("Incorrect password.")}
+            )
 
         # Block login if email not verified
         if not user.is_email_verified:
             raise serializers.ValidationError(
-                _(
-                    "Your email is not verified. Please verify your email before logging in."
-                )
+                _("Your email is not verified. Please verify your email before logging in.")
             )
 
         if not user.is_active:
-            raise serializers.ValidationError(_("This account has been deactivated."))
+            raise serializers.ValidationError(
+                _("This account has been deactivated.")
+            )
 
         attrs["user"] = user
         return attrs
@@ -258,17 +236,19 @@ class LoginSerializer(serializers.Serializer):
             "refresh": str(refresh),
             "access": str(refresh.access_token),
             "user": {
-                'identifier': user.identifier,
-                'is_active': user.is_active,
-                'is_email_verified': user.is_email_verified,
-                'date_joined': user.date_joined,
+                "identifier": str(user.identifier),
+                "email": user.email,
+                "phone_number": str(user.phone_number) if user.phone_number else None,
+                "is_active": user.is_active,
+                "is_email_verified": user.is_email_verified,
+                "date_joined": user.date_joined,
             },
         }
 
 
-# ─── 5. Request Password Reset (OTP to email) ──────────────
+# ─── 5. Request Password Reset ─────────────────────────────
 class RequestPasswordResetSerializer(serializers.Serializer):
-    email = serializers.EmailField(write_only=True, max_length=254, style={'input_type': 'email'})
+    email = serializers.EmailField()
 
     def validate_email(self, value):
         email = value.lower().strip()
@@ -281,7 +261,6 @@ class RequestPasswordResetSerializer(serializers.Serializer):
     def create(self, validated_data):
         user = self.user
 
-        # Burn old code
         VerificationCode.objects.filter(user=user).delete()
 
         code = generate_code()
@@ -292,8 +271,7 @@ class RequestPasswordResetSerializer(serializers.Serializer):
         send_mail(
             subject=_("SignalFire Password Reset"),
             message=_(
-                f"Your SignalFire password reset code is: {code}\n"
-                f"Valid for 5 minutes."
+                f"Your SignalFire password reset code is: {code}\nValid for 5 minutes."
             ),
             from_email="noreply@signalfire.com",
             recipient_list=[user.email],
@@ -305,16 +283,13 @@ class RequestPasswordResetSerializer(serializers.Serializer):
 
 # ─── 6. Confirm Password Reset ─────────────────────────────
 class ConfirmPasswordResetSerializer(serializers.Serializer):
-    email = serializers.EmailField(write_only=True, max_length=254, style={'input_type': 'email'})
-    code = serializers.CharField(max_length=6, min_length=6, max_length=6, style={'input_type': 'text'})
-    new_password = serializers.CharField(write_only=True, min_length=8, style={'input_type': 'password'})
-    confirm_new_password = serializers.CharField(write_only=True, min_length=8, style={'input_type': 'password'})
+    email = serializers.EmailField()
+    code = serializers.CharField(max_length=6, min_length=6)
+    new_password = serializers.CharField(min_length=8)
+    confirm_new_password = serializers.CharField(min_length=8)
 
     def validate(self, attrs):
-        new_password = attrs.get("new_password")
-        confirm_new_password = attrs.get("confirm_new_password")
-        
-        if new_password != confirm_new_password:
+        if attrs.get("new_password") != attrs.get("confirm_new_password"):
             raise serializers.ValidationError(
                 {"confirm_new_password": _("Passwords do not match.")}
             )
@@ -343,10 +318,7 @@ class ConfirmPasswordResetSerializer(serializers.Serializer):
                 {"code": _("Invalid or expired reset code.")}
             )
 
-        # Burn code
         verification.mark_used()
-
-        # Set new password
         user.set_password(validated_data["new_password"])
         user.save(update_fields=["password"])
 
@@ -408,20 +380,3 @@ class NotificationSerializer(serializers.ModelSerializer):
         model = Notification
         fields = ["id", "message", "is_read", "created_at"]
         read_only_fields = ["id", "created_at"]
-
-
-# ─── 10. Verification Code (Admin/Debug) ───────────────────
-class VerificationCodeSerializer(serializers.ModelSerializer):
-    user_email = serializers.CharField(source="user.email", read_only=True)
-
-    class Meta:
-        model = VerificationCode
-        fields = [
-            "user_email",
-            "code",
-            "is_used",
-            "is_expired",
-            "created_at",
-            "expires_at",
-        ]
-        read_only_fields = ["code", "created_at", "expires_at"]

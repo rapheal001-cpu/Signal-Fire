@@ -141,8 +141,8 @@ class GroupChatAdmin(ModelAdmin):
 # ─── Group Member ──────────────────────────────────────────
 @admin.register(GroupMember)
 class GroupMemberAdmin(ModelAdmin):
-    list_display = ["user", "group", "role", "is_active", "is_muted", "joined_at"]
-    list_filter = ["role", "is_active", "is_muted", "joined_at"]
+    list_display = ["user", "group", "role", "is_active", "joined_at"]
+    list_filter = ["role", "is_active", "joined_at"]
     list_editable = ["role", "is_active"]
     search_fields = ["user__email", "group__name"]
     autocomplete_fields = ["user", "group"]
