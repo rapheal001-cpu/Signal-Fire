@@ -9,8 +9,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 
 # ─── Environment ───────────────────────────────────────────
-ENVIRONMENT = config("ENVIRONMENT", default="production", cast=str)
-DEBUG = config("DEBUG", default=False, cast=bool)
+ENVIRONMENT = config("ENVIRONMENT", default="development", cast=str)
+DEBUG = config("DEBUG", default=True, cast=bool)
 SECRET_KEY = config("SECRET_KEY", cast=str)
 
 ALLOWED_HOSTS = config(
@@ -23,21 +23,24 @@ ALLOWED_HOSTS = config(
 # ─── Security ──────────────────────────────────────────────
 # Only enable these behind HTTPS (nginx/Cloudflare terminates SSL)
 if not DEBUG:
+    # Only enable these in production
     SECURE_SSL_REDIRECT = config("SECURE_SSL_REDIRECT", default=True, cast=bool)
-    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-    SESSION_COOKIE_SECURE = True
-    CSRF_COOKIE_SECURE = True
-    SECURE_BROWSER_XSS_FILTER = True
-    SECURE_CONTENT_TYPE_NOSNIFF = True
-    SECURE_HSTS_SECONDS = 31536000  # 1 year
+    SECURE_HSTS_SECONDS = 31536000
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
-
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+else:
+    # Explicitly disable in dev
+    SECURE_SSL_REDIRECT = False
+    SECURE_HSTS_SECONDS = 0
+    SESSION_COOKIE_SECURE = False
+    CSRF_COOKIE_SECURE = False
 
 # ─── Apps ──────────────────────────────────────────────────
 DJANGO_APPS = [
-    "daphne",  # Must be before django.contrib.admin
-    "unfold",
+    "daphne",
+    'unfold',
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -52,6 +55,7 @@ THIRD_PARTY_APPS = [
     "rest_framework_simplejwt.token_blacklist",
     "corsheaders",
     "phonenumber_field",
+    'drf_spectacular',
 ]
 
 LOCAL_APPS = [
@@ -86,7 +90,7 @@ ASGI_APPLICATION = "signal_fire.asgi.application"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [BASE_DIR / "templates"],
+        "DIRS": [os.path.join(BASE_DIR, "templates")],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -113,7 +117,7 @@ DATABASES = {
 }
 
 # Fallback to SQLite if no PostgreSQL configured (dev only)
-if config("USE_SQLITE", default=False, cast=bool):
+if config("USE_SQLITE", default=True, cast=bool):
     DATABASES["default"] = {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": BASE_DIR / "db.sqlite3",
@@ -134,6 +138,7 @@ AUTH_PASSWORD_VALIDATORS = [
 
 # ─── Django REST Framework ───────────────────────────────────
 REST_FRAMEWORK = {
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ],
@@ -158,6 +163,13 @@ if DEBUG:
         "rest_framework.renderers.BrowsableAPIRenderer"
     )
 
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "SignalFire API",
+    "DESCRIPTION": "Real-time chat API with WebSocket support",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+}
 
 # ─── SimpleJWT ───────────────────────────────────────────────
 SIMPLE_JWT = {
@@ -281,12 +293,3 @@ LOGGING = {
         },
     },
 }
-
-
-# ─── Unfold Admin ────────────────────────────────────────────
-UNFOLD = {
-    "SITE_TITLE": "SignalFire Admin",
-    "SITE_HEADER": "SignalFire",
-}
-
-APPEND_SLASH = True

@@ -1,8 +1,8 @@
 from django.contrib import admin
-from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin
 from unfold.decorators import display
+
 from .models import (
     DirectChat,
     DirectMessage,
@@ -14,7 +14,6 @@ from .models import (
 )
 
 
-# ─── Direct Chat ───────────────────────────────────────────
 @admin.register(DirectChat)
 class DirectChatAdmin(ModelAdmin):
     list_display = [
@@ -32,7 +31,6 @@ class DirectChatAdmin(ModelAdmin):
         "receiver__first_name",
     ]
     readonly_fields = ["identifier", "created_at", "updated_at"]
-    date_hierarchy = "created_at"
 
     fieldsets = (
         (_("Participants"), {"fields": ("sender", "receiver")}),
@@ -49,7 +47,6 @@ class DirectChatAdmin(ModelAdmin):
         return obj.messages.filter(is_deleted=False).count()
 
 
-# ─── Direct Message ────────────────────────────────────────
 @admin.register(DirectMessage)
 class DirectMessageAdmin(ModelAdmin):
     list_display = [
@@ -71,28 +68,16 @@ class DirectMessageAdmin(ModelAdmin):
         "created_at",
         "updated_at",
     ]
-    date_hierarchy = "created_at"
 
     fieldsets = (
         (_("Sender & Chat"), {"fields": ("chat", "sender")}),
-        (
-            _("Content"),
-            {
-                "fields": (
-                    "message_type",
-                    "content",
-                    "image",
-                    "file",
-                    "file_name",
-                    "file_size",
-                )
-            },
-        ),
+        (_("Content"), {
+            "fields": ("message_type", "content", "image", "file", "file_name", "file_size"),
+        }),
         (_("Reply"), {"fields": ("reply_to",)}),
-        (
-            _("Status"),
-            {"fields": ("is_deleted", "deleted_at", "is_edited", "edited_at")},
-        ),
+        (_("Status"), {
+            "fields": ("is_deleted", "deleted_at", "is_edited", "edited_at"),
+        }),
         (_("Metadata"), {"fields": ("identifier", "created_at", "updated_at")}),
     )
 
@@ -103,7 +88,7 @@ class DirectMessageAdmin(ModelAdmin):
     @display(description=_("Content"), ordering="content")
     def content_preview(self, obj):
         if obj.is_deleted:
-            return format_html('<span style="color:#ef4444;">[Deleted]</span>')
+            return "[Deleted]"
         if obj.image and obj.file:
             return "[Image + File]"
         if obj.image:
@@ -117,14 +102,12 @@ class DirectMessageAdmin(ModelAdmin):
         return bool(obj.content) and (bool(obj.image) or bool(obj.file))
 
 
-# ─── Group Chat ────────────────────────────────────────────
 @admin.register(GroupChat)
 class GroupChatAdmin(ModelAdmin):
     list_display = ["name", "member_count", "creator", "is_active", "created_at"]
     list_filter = ["is_active", "created_at"]
     search_fields = ["name", "description", "creator__email"]
     readonly_fields = ["identifier", "created_at", "updated_at"]
-    date_hierarchy = "created_at"
 
     fieldsets = (
         (_("Group Info"), {"fields": ("name", "description", "avatar")}),
@@ -138,17 +121,14 @@ class GroupChatAdmin(ModelAdmin):
         return obj.members.filter(is_active=True).count()
 
 
-# ─── Group Member ──────────────────────────────────────────
 @admin.register(GroupMember)
 class GroupMemberAdmin(ModelAdmin):
     list_display = ["user", "group", "role", "is_active", "joined_at"]
     list_filter = ["role", "is_active", "joined_at"]
     list_editable = ["role", "is_active"]
     search_fields = ["user__email", "group__name"]
-    autocomplete_fields = ["user", "group"]
 
 
-# ─── Group Message ───────────────────────────────────────────
 @admin.register(GroupMessage)
 class GroupMessageAdmin(ModelAdmin):
     list_display = [
@@ -171,43 +151,23 @@ class GroupMessageAdmin(ModelAdmin):
         "created_at",
         "updated_at",
     ]
-    date_hierarchy = "created_at"
 
     fieldsets = (
         (_("Sender & Group"), {"fields": ("group", "sender")}),
-        (
-            _("Content"),
-            {
-                "fields": (
-                    "message_type",
-                    "content",
-                    "image",
-                    "file",
-                    "file_name",
-                    "file_size",
-                )
-            },
-        ),
+        (_("Content"), {
+            "fields": ("message_type", "content", "image", "file", "file_name", "file_size"),
+        }),
         (_("Reply"), {"fields": ("reply_to",)}),
-        (
-            _("Status"),
-            {
-                "fields": (
-                    "is_deleted",
-                    "deleted_at",
-                    "is_edited",
-                    "edited_at",
-                    "read_count",
-                )
-            },
-        ),
+        (_("Status"), {
+            "fields": ("is_deleted", "deleted_at", "is_edited", "edited_at", "read_count"),
+        }),
         (_("Metadata"), {"fields": ("identifier", "created_at", "updated_at")}),
     )
 
     @display(description=_("Content"), ordering="content")
     def content_preview(self, obj):
         if obj.is_deleted:
-            return format_html('<span style="color:#ef4444;">[Deleted]</span>')
+            return "[Deleted]"
         if obj.image and obj.file:
             return "[Image + File]"
         if obj.image:
@@ -217,13 +177,11 @@ class GroupMessageAdmin(ModelAdmin):
         return obj.content[:50] if obj.content else "-"
 
 
-# ─── Read Receipts ─────────────────────────────────────────
 @admin.register(DirectMessageRead)
 class DirectMessageReadAdmin(ModelAdmin):
     list_display = ["chat", "user", "last_read_message", "updated_at"]
     list_filter = ["updated_at"]
     search_fields = ["chat__sender__email", "chat__receiver__email", "user__email"]
-    autocomplete_fields = ["chat", "user", "last_read_message"]
     readonly_fields = ["updated_at"]
 
 
@@ -232,5 +190,4 @@ class GroupMessageReadAdmin(ModelAdmin):
     list_display = ["message", "user", "read_at"]
     list_filter = ["read_at"]
     search_fields = ["message__content", "user__email", "message__group__name"]
-    autocomplete_fields = ["message", "user"]
     readonly_fields = ["read_at"]

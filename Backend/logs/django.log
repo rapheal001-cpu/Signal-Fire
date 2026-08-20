@@ -1,0 +1,17 @@
+INFO 2026-08-20 04:02:30,185 autoreload Watching for file changes with StatReloader
+INFO 2026-08-20 04:03:00,572 runserver [32mHTTP GET / 301 [0.04, 127.0.0.1:58266][0m
+INFO 2026-08-20 04:03:27,672 runserver [32mHTTP GET / 301 [0.00, 127.0.0.1:58266][0m
+INFO 2026-08-20 04:07:34,128 autoreload Watching for file changes with StatReloader
+INFO 2026-08-20 04:07:55,010 runserver [32mHTTP GET /admin 301 [0.00, 127.0.0.1:58349][0m
+INFO 2026-08-20 04:09:07,137 autoreload Watching for file changes with StatReloader
+INFO 2026-08-20 04:10:00,602 runserver [32mHTTP GET / 301 [0.00, 127.0.0.1:58417][0m
+INFO 2026-08-20 04:10:15,705 runserver [32mHTTP GET /admin/ 301 [0.06, 127.0.0.1:58417][0m
+INFO 2026-08-20 04:10:20,805 runserver [32mHTTP GET /admin 301 [0.00, 127.0.0.1:58417][0m
+INFO 2026-08-20 04:13:15,042 autoreload C:\Users\HP\OneDrive\Desktop\Projects\SignalFire\Backend\signal_fire\settings.py changed, reloading.
+INFO 2026-08-20 04:13:29,061 autoreload Watching for file changes with StatReloader
+INFO 2026-08-20 04:15:00,400 autoreload C:\Users\HP\OneDrive\Desktop\Projects\SignalFire\Backend\signal_fire\urls.py changed, reloading.
+INFO 2026-08-20 04:15:05,970 autoreload Watching for file changes with StatReloader
+INFO 2026-08-20 04:15:20,726 autoreload C:\Users\HP\OneDrive\Desktop\Projects\SignalFire\Backend\signal_fire\urls.py changed, reloading.
+INFO 2026-08-20 04:15:25,600 autoreload Watching for file changes with StatReloader
+INFO 2026-08-20 04:16:10,731 autoreload Watching for file changes with StatReloader
+ERROR 2026-08-20 10:49:25,615 signals Failed to send email to ['admin@gmail.com']: default doesn't look like a module path
